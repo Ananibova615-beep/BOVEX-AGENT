@@ -1,0 +1,42 @@
+name: Build BOVEX APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Set server URL
+        env:
+          BOVEX_URL: ${{ vars.BOVEX_URL }}
+        run: |
+          if [ -z "$BOVEX_URL" ]; then echo "Set repository variable BOVEX_URL (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
+          sed -i "s|YOUR_SERVER_URL|$BOVEX_URL|" capacitor.config.json
+      - run: npm install
+      - run: npx cap add android
+      - run: npx @capacitor/assets generate --android || true
+      - name: Allow speech recognition service
+        run: |
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          if 'android.speech.RecognitionService' not in s:
+              s=s.replace('</manifest>','    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>')
+          if 'RECORD_AUDIO' not in s:
+              s=s.replace('</manifest>','    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n</manifest>')
+          open(p,'w').write(s)
+          PY
+      - run: npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOVEX-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
