@@ -1,0 +1,4 @@
+{"appId":"com.bovex.mobile","appName":"BOVEX","webDir":"www",
+"backgroundColor":"#04070d",
+"server":{"url":"YOUR_SERVER_URL","cleartext":true},
+"android":{"allowMixedContent":true}}
